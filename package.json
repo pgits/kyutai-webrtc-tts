@@ -1,0 +1,22 @@
+{
+  "name": "kyutai-tts-client",
+  "version": "1.0.0",
+  "description": "WebRTC and CLI clients for Kyutai TTS service",
+  "main": "tts_cli_client.js",
+  "scripts": {
+    "test": "node tts_cli_client.js --test",
+    "curl": "node tts_cli_client.js --curl",
+    "speak": "node tts_cli_client.js",
+    "start": "python3 -m http.server 8080"
+  },
+  "dependencies": {
+    "ws": "^8.14.0",
+    "node-fetch": "^2.7.0"
+  },
+  "bin": {
+    "kyutai-tts": "./tts_cli_client.js"
+  },
+  "keywords": ["tts", "webrtc", "kyutai", "speech-synthesis"],
+  "author": "Kyutai TTS Client",
+  "license": "MIT"
+}

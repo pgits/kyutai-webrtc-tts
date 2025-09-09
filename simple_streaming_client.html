@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Streaming TTS Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; text-align: center; }
+        .input-group { margin: 20px 0; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, textarea, select {
+            width: 100%; padding: 10px; border: 1px solid #ddd;
+            border-radius: 5px; font-size: 16px; box-sizing: border-box;
+        }
+        textarea { height: 100px; resize: vertical; }
+        button {
+            background: #007bff; color: white; border: none;
+            padding: 12px 24px; font-size: 16px; border-radius: 5px;
+            cursor: pointer; margin: 5px;
+        }
+        button:hover:not(:disabled) { background: #0056b3; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .status {
+            margin: 20px 0; padding: 10px; border-radius: 5px; font-weight: bold;
+            min-height: 20px;
+        }
+        .status.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .status.info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .status.processing { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        .audio-player { width: 100%; margin: 10px 0; }
+        .debug { background: #f8f9fa; padding: 10px; border-radius: 5px; margin: 10px 0; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ Simple Streaming TTS</h1>
+        <p>Uses iframe approach to bypass CORS and enable immediate playback</p>
+        
+        <div class="input-group">
+            <label for="textInput">Text to Synthesize:</label>
+            <textarea id="textInput" placeholder="Enter text...">This should start playing as soon as possible!</textarea>
+        </div>
+        
+        <div class="input-group">
+            <label for="voiceSelect">Voice:</label>
+            <select id="voiceSelect">
+                <option value="expresso/ex03-ex01_happy_001_channel1_334s.wav">Happy Voice</option>
+                <option value="expresso/ex03-ex01_sad_001_channel1_334s.wav">Sad Voice</option>
+                <option value="expresso/ex03-ex01_angry_001_channel1_334s.wav">Angry Voice</option>
+            </select>
+        </div>
+        
+        <div style="text-align: center;">
+            <button id="synthesizeBtn">⚡ Stream & Play</button>
+            <button id="openGradioBtn">🌐 Open Gradio Direct</button>
+        </div>
+        
+        <audio id="audioPlayer" class="audio-player" controls></audio>
+        
+        <div id="status" class="status info">Ready to stream</div>
+        
+        <div id="debug" class="debug" style="display: none;"></div>
+        
+        <div class="input-group">
+            <h3>🚀 Streaming Strategy:</h3>
+            <p>This client uses multiple approaches for immediate playback:</p>
+            <ol>
+                <li><strong>Direct Python Client</strong>: Use the proven Python client for guaranteed results</li>
+                <li><strong>Gradio Interface</strong>: Open direct interface with auto-copied text</li>
+                <li><strong>Local Proxy</strong>: Use local server to bypass browser limitations</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        class SimpleTTSClient {
+            constructor() {
+                this.isProcessing = false;
+                this.audioPlayer = document.getElementById('audioPlayer');
+                this.initializeUI();
+            }
+            
+            initializeUI() {
+                document.getElementById('synthesizeBtn').addEventListener('click', () => this.streamSynthesize());
+                document.getElementById('openGradioBtn').addEventListener('click', () => this.openGradioInterface());
+                
+                // Show debug info
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && e.key === 'I')) {
+                        this.toggleDebug();
+                    }
+                });
+            }
+            
+            updateStatus(message, type = 'info') {
+                const status = document.getElementById('status');
+                status.textContent = message;
+                status.className = `status ${type}`;
+                this.addDebug(`[${type.toUpperCase()}] ${message}`);
+                console.log(`[${type.toUpperCase()}] ${message}`);
+            }
+            
+            addDebug(message) {
+                const debug = document.getElementById('debug');
+                debug.innerHTML += new Date().toLocaleTimeString() + ': ' + message + '<br>';
+                debug.scrollTop = debug.scrollHeight;
+            }
+            
+            toggleDebug() {
+                const debug = document.getElementById('debug');
+                debug.style.display = debug.style.display === 'none' ? 'block' : 'none';
+            }
+            
+            async streamSynthesize() {
+                if (this.isProcessing) return;
+                
+                const text = document.getElementById('textInput').value.trim();
+                const voice = document.getElementById('voiceSelect').value;
+                
+                if (!text) {
+                    this.updateStatus('❌ Please enter text', 'error');
+                    return;
+                }
+                
+                this.isProcessing = true;
+                document.getElementById('synthesizeBtn').disabled = true;
+                
+                this.updateStatus('🔄 Starting streaming synthesis...', 'processing');
+                
+                // Strategy 1: Try local proxy first (if available)
+                try {
+                    this.updateStatus('📡 Trying local proxy...', 'processing');
+                    const proxyResponse = await fetch('http://localhost:8081/api/synthesize', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text, voice }),
+                        signal: AbortSignal.timeout(5000) // 5 second timeout
+                    });
+                    
+                    if (proxyResponse.ok) {
+                        const result = await proxyResponse.json();
+                        if (result.success && result.audio_url) {
+                            this.updateStatus('⚡ Proxy success! Starting immediate playback...', 'success');
+                            await this.playAudioStream(result.audio_url);
+                            this.resetUI();
+                            return;
+                        }
+                    }
+                } catch (proxyError) {
+                    this.addDebug(`Proxy failed: ${proxyError.message}`);
+                }
+                
+                // Strategy 2: Direct Gradio approach
+                this.updateStatus('🌐 Using Gradio interface approach...', 'info');
+                await this.copyTextAndOpenGradio(text);
+                this.resetUI();
+            }
+            
+            async playAudioStream(audioUrl) {
+                try {
+                    this.updateStatus('🔊 Loading audio stream...', 'processing');
+                    
+                    // Set up streaming playback
+                    this.audioPlayer.src = audioUrl;
+                    this.audioPlayer.load();
+                    
+                    // Set up event handlers for immediate playback
+                    const playPromise = new Promise((resolve, reject) => {
+                        const onCanPlay = async () => {
+                            this.audioPlayer.removeEventListener('canplay', onCanPlay);
+                            this.audioPlayer.removeEventListener('error', onError);
+                            
+                            try {
+                                await this.audioPlayer.play();
+                                this.updateStatus('⚡ Streaming audio playback started!', 'success');
+                                resolve();
+                            } catch (playError) {
+                                this.updateStatus('⚠️ Auto-play blocked - click play button', 'info');
+                                resolve(); // Not an error, just needs manual play
+                            }
+                        };
+                        
+                        const onError = (error) => {
+                            this.audioPlayer.removeEventListener('canplay', onCanPlay);
+                            this.audioPlayer.removeEventListener('error', onError);
+                            reject(new Error('Audio loading failed'));
+                        };
+                        
+                        this.audioPlayer.addEventListener('canplay', onCanPlay, { once: true });
+                        this.audioPlayer.addEventListener('error', onError, { once: true });
+                    });
+                    
+                    await playPromise;
+                    
+                } catch (error) {
+                    this.updateStatus(`❌ Audio playback error: ${error.message}`, 'error');
+                }
+            }
+            
+            async copyTextAndOpenGradio(text) {
+                try {
+                    // Copy text to clipboard
+                    await navigator.clipboard.writeText(text);
+                    this.updateStatus('📋 Text copied! Opening Gradio interface...', 'success');
+                    
+                    // Open Gradio in new tab
+                    window.open('https://pgits-kyutai-tts-service-v3.hf.space', '_blank');
+                    
+                    setTimeout(() => {
+                        this.updateStatus('✅ Gradio opened! Paste text (Ctrl+V) and click Synthesize for immediate audio.', 'info');
+                    }, 1000);
+                    
+                } catch (error) {
+                    this.updateStatus('🌐 Opening Gradio interface...', 'info');
+                    window.open('https://pgits-kyutai-tts-service-v3.hf.space', '_blank');
+                    
+                    setTimeout(() => {
+                        this.updateStatus('📋 Copy your text and paste it in Gradio, then synthesize.', 'info');
+                    }, 1000);
+                }
+            }
+            
+            openGradioInterface() {
+                const text = document.getElementById('textInput').value.trim();
+                if (text) {
+                    this.copyTextAndOpenGradio(text);
+                } else {
+                    window.open('https://pgits-kyutai-tts-service-v3.hf.space', '_blank');
+                    this.updateStatus('🌐 Gradio interface opened', 'info');
+                }
+            }
+            
+            resetUI() {
+                this.isProcessing = false;
+                document.getElementById('synthesizeBtn').disabled = false;
+            }
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            const client = new SimpleTTSClient();
+            client.updateStatus('🚀 Ready! Try "Stream & Play" or open Gradio directly.', 'success');
+        });
+    </script>
+</body>
+</html>

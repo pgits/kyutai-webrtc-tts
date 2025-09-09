@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  kyutai-tts-service-v3:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    container_name: kyutai-tts-service-v3
+    ports:
+      - "8000:8000"
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - SPACE_HARDWARE=t4-small
+      - SPACE_SLEEP_TIME=900
+      - HF_HOME=/app/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    volumes:
+      - ./models:/app/models
+      - ./cache:/app/cache
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  # Optional: NGINX reverse proxy for WebSocket handling
+  nginx-proxy:
+    image: nginx:alpine
+    container_name: kyutai-tts-service-v3-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - kyutai-tts-service-v3
+    restart: unless-stopped
+    profiles:
+      - production
+
+volumes:
+  models_data:
+    driver: local
+  cache_data:
+    driver: local
+  logs_data:
+    driver: local

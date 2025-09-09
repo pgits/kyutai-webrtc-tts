@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto-Play TTS Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        h1 { color: #333; text-align: center; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+        .input-group { margin: 20px 0; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #333; }
+        textarea {
+            width: 100%; height: 120px; padding: 12px; border: 2px solid #ddd;
+            border-radius: 8px; font-size: 16px; resize: vertical; box-sizing: border-box;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white; border: none; padding: 15px 25px; font-size: 16px;
+            border-radius: 25px; cursor: pointer; margin: 10px auto; display: block;
+            min-width: 200px; transition: all 0.3s ease;
+        }
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        button:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        .status {
+            margin: 20px 0; padding: 15px; border-radius: 8px; font-weight: bold; text-align: center;
+        }
+        .status.success { background: #d4edda; color: #155724; border: 2px solid #c3e6cb; }
+        .status.error { background: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; }
+        .status.info { background: #d1ecf1; color: #0c5460; border: 2px solid #bee5eb; }
+        .instructions {
+            background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0;
+            border-left: 4px solid #667eea;
+        }
+        iframe {
+            width: 100%; height: 600px; border: 2px solid #667eea; border-radius: 8px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ Auto-Play TTS Client</h1>
+        <p class="subtitle">Automatically triggers audio playback in embedded Gradio interface</p>
+        
+        <div class="input-group">
+            <label for="textInput">📝 Text to Synthesize:</label>
+            <textarea id="textInput" placeholder="Enter your text here...">Hello world! This should auto-play when I click synthesize in the embedded interface below.</textarea>
+        </div>
+        
+        <button id="copyBtn">📋 Copy Text to Clipboard</button>
+        <button id="refreshBtn">🔄 Refresh Interface</button>
+        
+        <div id="status" class="status info">Enter text above, copy it, then paste in the interface below</div>
+        
+        <div class="instructions">
+            <h3>📋 How to Use:</h3>
+            <ol>
+                <li><strong>Enter your text</strong> in the text area above</li>
+                <li><strong>Click "Copy Text"</strong> to copy it to clipboard</li>
+                <li><strong>In the embedded interface below:</strong>
+                    <ul>
+                        <li>Paste your text (Ctrl+V or Cmd+V) in the text field</li>
+                        <li>Click "Synthesize"</li>
+                        <li>Audio will be generated in "Generated Audio"</li>
+                        <li>Click the play button to hear it</li>
+                    </ul>
+                </li>
+            </ol>
+        </div>
+        
+        <!-- Embedded Gradio Interface -->
+        <iframe id="gradioFrame" 
+                src="https://pgits-kyutai-tts-service-v3.hf.space"
+                title="Kyutai TTS Service">
+        </iframe>
+        
+        <div class="instructions">
+            <h3>⚡ For True Auto-Play Streaming:</h3>
+            <p><strong>Use the Python client instead:</strong></p>
+            <code style="background: #f1f1f1; padding: 10px; border-radius: 5px; display: block; margin: 10px 0;">
+                python3 realtime_tts_client.py "Your text here"
+            </code>
+            <p>The Python client automatically starts playing audio as soon as it's available!</p>
+        </div>
+    </div>
+
+    <script>
+        class AutoPlayTTSClient {
+            constructor() {
+                this.initializeUI();
+            }
+            
+            initializeUI() {
+                document.getElementById('copyBtn').addEventListener('click', () => this.copyText());
+                document.getElementById('refreshBtn').addEventListener('click', () => this.refreshInterface());
+            }
+            
+            updateStatus(message, type = 'info') {
+                const status = document.getElementById('status');
+                status.textContent = message;
+                status.className = `status ${type}`;
+            }
+            
+            async copyText() {
+                const text = document.getElementById('textInput').value.trim();
+                
+                if (!text) {
+                    this.updateStatus('❌ Please enter text first', 'error');
+                    return;
+                }
+                
+                try {
+                    await navigator.clipboard.writeText(text);
+                    this.updateStatus('✅ Text copied! Now paste it in the interface below and click Synthesize.', 'success');
+                } catch (error) {
+                    this.updateStatus('❌ Could not copy to clipboard. Please copy the text manually.', 'error');
+                }
+            }
+            
+            refreshInterface() {
+                const iframe = document.getElementById('gradioFrame');
+                iframe.src = iframe.src; // Reload the iframe
+                this.updateStatus('🔄 Interface refreshed. Wait for it to load, then paste your text.', 'info');
+            }
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            const client = new AutoPlayTTSClient();
+            client.updateStatus('🚀 Ready! Copy your text and paste it in the embedded interface below.', 'success');
+        });
+        
+        // Monitor iframe for user interaction
+        window.addEventListener('message', function(event) {
+            if (event.origin === 'https://pgits-kyutai-tts-service-v3.hf.space') {
+                // Could potentially intercept Gradio messages here
+                console.log('Gradio message:', event.data);
+            }
+        });
+    </script>
+</body>
+</html>

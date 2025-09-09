@@ -1,0 +1,21 @@
+{
+"mcpServers": {
+      "playwright-microsoft": {
+        "command": "npx",
+        "args": ["@playwright/mcp"],
+        "env": {
+          "PLAYWRIGHT_HEADLESS": "true",
+          "PLAYWRIGHT_BROWSER": "chromium"
+        }
+      },
+      "huggingface-tools": {
+        "command": "uv",
+        "args": ["run", "/Users/petergits/huggingface/docker-mcp-server/proxy_script.py"],
+        "cwd": "/Users/petergits/huggingface/docker-mcp-server",
+        "env": {
+          "MCP_SERVER_URL": "https://pgits-docker-mcp-server.hf.space",
+          "HUGGINGFACE_API_KEY": "your_huggingface_api_key_here"
+        }
+      }
+    }
+}

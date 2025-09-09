@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kyutai TTS Browser Launcher</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            color: #333;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        h1 { text-align: center; margin-bottom: 20px; }
+        .input-group { margin: 20px 0; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; }
+        textarea {
+            width: 100%; height: 100px; padding: 12px; border: 2px solid #ddd;
+            border-radius: 8px; font-size: 16px; resize: vertical; box-sizing: border-box;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white; border: none; padding: 15px 30px; font-size: 18px;
+            border-radius: 25px; cursor: pointer; display: block; margin: 20px auto;
+            transition: all 0.3s ease; min-width: 200px;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .status {
+            text-align: center; margin: 20px 0; padding: 15px;
+            border-radius: 8px; font-weight: bold;
+        }
+        .status.success { background: #d4edda; color: #155724; }
+        .status.info { background: #d1ecf1; color: #0c5460; }
+        .instructions {
+            background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0;
+            border-left: 4px solid #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ Kyutai TTS Browser Launcher</h1>
+        <p style="text-align: center; color: #666;">Simple launcher for instant TTS in your browser</p>
+        
+        <div class="input-group">
+            <label for="textInput">📝 Your Text:</label>
+            <textarea id="textInput" placeholder="Enter your text here...">Hello world! This is a test of the Kyutai TTS system with immediate browser playback!</textarea>
+        </div>
+        
+        <button id="launchBtn">🚀 Launch TTS (Copy & Open)</button>
+        
+        <div id="status" class="status info">Ready to launch TTS</div>
+        
+        <div class="instructions">
+            <h3>📋 How It Works:</h3>
+            <ol>
+                <li><strong>Enter your text</strong> above</li>
+                <li><strong>Click "Launch TTS"</strong> - this will:
+                    <ul>
+                        <li>Copy your text to clipboard</li>
+                        <li>Open the working Gradio TTS service</li>
+                    </ul>
+                </li>
+                <li><strong>In the new tab:</strong>
+                    <ul>
+                        <li>Paste your text (Ctrl+V or Cmd+V)</li>
+                        <li>Click "Synthesize"</li>
+                        <li>Audio plays immediately! 🎵</li>
+                    </ul>
+                </li>
+            </ol>
+        </div>
+        
+        <div class="instructions">
+            <h3>⚡ For Streaming Experience:</h3>
+            <p><strong>Use the Python client for immediate streaming:</strong></p>
+            <code style="background: #f1f1f1; padding: 10px; border-radius: 5px; display: block; margin: 10px 0;">
+                python3 realtime_tts_client.py "Your text here"
+            </code>
+            <p>The Python client starts playing audio as soon as data is available!</p>
+        </div>
+    </div>
+
+    <script>
+        class TTSLauncher {
+            constructor() {
+                this.serviceUrl = 'https://pgits-kyutai-tts-service-v3.hf.space';
+                this.initializeUI();
+            }
+            
+            initializeUI() {
+                document.getElementById('launchBtn').addEventListener('click', () => this.launchTTS());
+            }
+            
+            updateStatus(message, type = 'info') {
+                const status = document.getElementById('status');
+                status.textContent = message;
+                status.className = `status ${type}`;
+            }
+            
+            async launchTTS() {
+                const text = document.getElementById('textInput').value.trim();
+                
+                if (!text) {
+                    this.updateStatus('❌ Please enter some text first', 'error');
+                    return;
+                }
+                
+                this.updateStatus('📋 Copying text to clipboard...', 'info');
+                
+                try {
+                    // Copy text to clipboard
+                    await navigator.clipboard.writeText(text);
+                    this.updateStatus('✅ Text copied! Opening TTS service...', 'success');
+                    
+                    // Small delay for user feedback
+                    setTimeout(() => {
+                        // Open the working Gradio interface
+                        window.open(this.serviceUrl, '_blank');
+                        
+                        this.updateStatus('🚀 TTS opened! Paste your text (Ctrl+V) and click Synthesize in the new tab.', 'info');
+                    }, 1000);
+                    
+                } catch (error) {
+                    // Fallback if clipboard doesn't work
+                    this.updateStatus('🌐 Opening TTS service... Copy your text manually.', 'info');
+                    window.open(this.serviceUrl, '_blank');
+                    
+                    setTimeout(() => {
+                        this.updateStatus('📋 Copy your text and paste it in the TTS interface, then click Synthesize.', 'info');
+                    }, 1000);
+                }
+            }
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            const launcher = new TTSLauncher();
+            launcher.updateStatus('🚀 Ready! Enter text and click "Launch TTS"', 'success');
+        });
+    </script>
+</body>
+</html>

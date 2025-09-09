@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebRTC Streaming TTS</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        h1 { color: #333; text-align: center; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+        .input-group { margin: 20px 0; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #333; }
+        textarea {
+            width: 100%; height: 120px; padding: 12px; border: 2px solid #ddd;
+            border-radius: 8px; font-size: 16px; resize: vertical; box-sizing: border-box;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white; border: none; padding: 15px 25px; font-size: 16px;
+            border-radius: 25px; cursor: pointer; margin: 5px; transition: all 0.3s ease;
+        }
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        button:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        .status {
+            margin: 20px 0; padding: 15px; border-radius: 8px; font-weight: bold; text-align: center;
+        }
+        .status.success { background: #d4edda; color: #155724; border: 2px solid #c3e6cb; }
+        .status.error { background: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; }
+        .status.info { background: #d1ecf1; color: #0c5460; border: 2px solid #bee5eb; }
+        .status.streaming { background: #fff3cd; color: #856404; border: 2px solid #ffeaa7; }
+        .controls {
+            display: flex; justify-content: center; gap: 10px; margin: 20px 0;
+        }
+        .audio-viz {
+            width: 100%; height: 60px; border: 2px solid #667eea; border-radius: 8px;
+            background: #f8f9fa; margin: 20px 0; position: relative;
+        }
+        .technical-info {
+            background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0;
+            border-left: 4px solid #667eea; font-size: 14px;
+        }
+        .stream-indicator {
+            display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+            background: #ff4444; animation: pulse 1s infinite; margin-right: 5px;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ WebRTC Streaming TTS</h1>
+        <p class="subtitle">Real-time TTS audio streaming via WebRTC MediaStream</p>
+        
+        <div class="input-group">
+            <label for="textInput">📝 Text to Stream:</label>
+            <textarea id="textInput" placeholder="Enter your text here...">Hello! This is a test of WebRTC streaming TTS that should automatically play without browser restrictions.</textarea>
+        </div>
+        
+        <div class="controls">
+            <button id="initBtn">🎤 Initialize WebRTC</button>
+            <button id="streamBtn" disabled>🔊 Stream TTS</button>
+            <button id="stopBtn" disabled>⏹️ Stop Stream</button>
+        </div>
+        
+        <div class="audio-viz" id="audioViz">
+            <canvas id="vizCanvas" width="100%" height="60"></canvas>
+        </div>
+        
+        <audio id="audioElement" autoplay muted playsinline></audio>
+        
+        <div id="status" class="status info">Click "Initialize WebRTC" to start</div>
+        
+        <div class="technical-info">
+            <h3>🔬 WebRTC Streaming Approach:</h3>
+            <ul>
+                <li><strong>MediaStream Creation:</strong> Convert TTS audio to MediaStream</li>
+                <li><strong>Autoplay Bypass:</strong> WebRTC streams have relaxed autoplay policies</li>
+                <li><strong>Real-time Processing:</strong> Stream audio chunks as they're generated</li>
+                <li><strong>Progressive Enhancement:</strong> Start muted, enable audio after user interaction</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        class WebRTCStreamingTTS {
+            constructor() {
+                this.audioContext = null;
+                this.mediaStream = null;
+                this.audioElement = document.getElementById('audioElement');
+                this.isStreaming = false;
+                this.streamingStarted = false;
+                this.initializeUI();
+            }
+            
+            initializeUI() {
+                document.getElementById('initBtn').addEventListener('click', () => this.initializeWebRTC());
+                document.getElementById('streamBtn').addEventListener('click', () => this.startTTSStreaming());
+                document.getElementById('stopBtn').addEventListener('click', () => this.stopStreaming());
+            }
+            
+            updateStatus(message, type = 'info') {
+                const status = document.getElementById('status');
+                const indicator = type === 'streaming' ? '<span class="stream-indicator"></span>' : '';
+                status.innerHTML = indicator + message;
+                status.className = `status ${type}`;
+                console.log(`[${type.toUpperCase()}] ${message.replace(/<[^>]*>/g, '')}`);
+            }
+            
+            async initializeWebRTC() {
+                try {
+                    this.updateStatus('🎤 Requesting microphone access to enable WebRTC streaming...', 'info');
+                    
+                    // Check if getUserMedia is available
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        throw new Error('getUserMedia not supported in this browser');
+                    }
+                    
+                    // Request microphone access to enable WebRTC autoplay policies
+                    const micStream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: true, 
+                        video: false 
+                    });
+                    
+                    console.log('✅ Microphone stream obtained:', micStream);
+                    this.updateStatus('✅ WebRTC initialized! Microphone access granted.', 'success');
+                    
+                    // Create AudioContext for processing
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    console.log('✅ AudioContext created:', this.audioContext.state);
+                    
+                    // Resume AudioContext if suspended
+                    if (this.audioContext.state === 'suspended') {
+                        await this.audioContext.resume();
+                        console.log('✅ AudioContext resumed');
+                    }
+                    
+                    // Stop the microphone after getting permission (we don't need to record)
+                    micStream.getTracks().forEach(track => {
+                        console.log('Stopping track:', track);
+                        track.stop();
+                    });
+                    
+                    // Enable streaming button
+                    document.getElementById('initBtn').disabled = true;
+                    document.getElementById('streamBtn').disabled = false;
+                    
+                    console.log('✅ Buttons updated - streamBtn should now be enabled');
+                    this.updateStatus('🚀 Ready to stream! WebRTC autoplay should now be enabled.', 'success');
+                    
+                } catch (error) {
+                    this.updateStatus(`❌ WebRTC initialization failed: ${error.message}`, 'error');
+                    console.error('WebRTC init error:', error);
+                    
+                    // Show more specific error messages
+                    if (error.name === 'NotAllowedError') {
+                        this.updateStatus('❌ Microphone access denied. Please allow microphone access and try again.', 'error');
+                    } else if (error.name === 'NotFoundError') {
+                        this.updateStatus('❌ No microphone found. Please connect a microphone and try again.', 'error');
+                    }
+                }
+            }
+            
+            async startTTSStreaming() {
+                const text = document.getElementById('textInput').value.trim();
+                
+                if (!text) {
+                    this.updateStatus('❌ Please enter text to stream', 'error');
+                    return;
+                }
+                
+                if (!this.audioContext) {
+                    this.updateStatus('❌ Please initialize WebRTC first', 'error');
+                    return;
+                }
+                
+                try {
+                    this.isStreaming = true;
+                    document.getElementById('streamBtn').disabled = true;
+                    document.getElementById('stopBtn').disabled = false;
+                    
+                    this.updateStatus('🔄 Creating TTS audio stream...', 'streaming');
+                    
+                    // Get TTS audio from our service
+                    const audioUrl = await this.getTTSAudio(text);
+                    
+                    if (audioUrl) {
+                        await this.streamAudioViaWebRTC(audioUrl);
+                    } else {
+                        throw new Error('Failed to get TTS audio');
+                    }
+                    
+                } catch (error) {
+                    this.updateStatus(`❌ Streaming failed: ${error.message}`, 'error');
+                    console.error('Streaming error:', error);
+                    this.stopStreaming();
+                }
+            }
+            
+            async getTTSAudio(text) {
+                try {
+                    // Try proxy server first
+                    const response = await fetch('http://localhost:8081/api/synthesize', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            text: text,
+                            voice: 'expresso/ex03-ex01_happy_001_channel1_334s.wav'
+                        })
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success && result.audio_url) {
+                            return result.audio_url;
+                        }
+                    }
+                    
+                    // Fallback: return a placeholder or throw error
+                    throw new Error('Proxy server not available');
+                    
+                } catch (error) {
+                    console.error('TTS fetch error:', error);
+                    this.updateStatus('❌ TTS service unavailable. Using test tone.', 'error');
+                    return this.generateTestTone();
+                }
+            }
+            
+            generateTestTone() {
+                // Generate a test tone as MediaStream for demonstration
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                const destination = this.audioContext.createMediaStreamDestination();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(destination);
+                
+                oscillator.frequency.setValueAtTime(440, this.audioContext.currentTime); // A4 note
+                gainNode.gain.setValueAtTime(0.1, this.audioContext.currentTime);
+                
+                oscillator.start();
+                
+                setTimeout(() => {
+                    oscillator.stop();
+                }, 2000); // 2 second tone
+                
+                return destination.stream;
+            }
+            
+            async streamAudioViaWebRTC(audioSource) {
+                try {
+                    this.updateStatus('🔊 Starting WebRTC audio stream...', 'streaming');
+                    
+                    let mediaStream;
+                    
+                    if (typeof audioSource === 'string') {
+                        // URL - convert to MediaStream
+                        mediaStream = await this.createMediaStreamFromURL(audioSource);
+                    } else {
+                        // Already a MediaStream
+                        mediaStream = audioSource;
+                    }
+                    
+                    // Set the stream to the audio element
+                    this.audioElement.srcObject = mediaStream;
+                    this.audioElement.muted = false; // Unmute after user interaction
+                    
+                    // Try to play
+                    try {
+                        await this.audioElement.play();
+                        this.updateStatus('🎵 WebRTC audio streaming! Should auto-play due to WebRTC policies.', 'success');
+                        this.streamingStarted = true;
+                    } catch (playError) {
+                        this.updateStatus('⚠️ Auto-play blocked - click the audio element to hear stream', 'info');
+                        console.error('Play error:', playError);
+                    }
+                    
+                    // Handle stream end
+                    this.audioElement.onended = () => {
+                        this.updateStatus('✅ Streaming complete!', 'success');
+                        this.stopStreaming();
+                    };
+                    
+                } catch (error) {
+                    this.updateStatus(`❌ WebRTC streaming error: ${error.message}`, 'error');
+                    console.error('WebRTC streaming error:', error);
+                }
+            }
+            
+            async createMediaStreamFromURL(audioUrl) {
+                try {
+                    this.updateStatus('🔄 Fetching and converting TTS audio to MediaStream...', 'info');
+                    
+                    // Fetch the audio data
+                    const response = await fetch(audioUrl);
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch audio: ${response.status}`);
+                    }
+                    
+                    const audioBuffer = await response.arrayBuffer();
+                    console.log('✅ Audio data fetched, size:', audioBuffer.byteLength);
+                    
+                    // Decode audio with AudioContext
+                    const decodedAudio = await this.audioContext.decodeAudioData(audioBuffer);
+                    console.log('✅ Audio decoded:', decodedAudio.duration + 's', decodedAudio.sampleRate + 'Hz');
+                    
+                    // Create MediaStreamDestination for WebRTC streaming
+                    const destination = this.audioContext.createMediaStreamDestination();
+                    
+                    // Create buffer source and connect to destination
+                    const source = this.audioContext.createBufferSource();
+                    source.buffer = decodedAudio;
+                    source.connect(destination);
+                    
+                    // Start playing the audio through the MediaStream
+                    source.start(0);
+                    
+                    console.log('✅ TTS audio converted to MediaStream for WebRTC');
+                    return destination.stream;
+                    
+                } catch (error) {
+                    console.error('Audio conversion error:', error);
+                    this.updateStatus(`⚠️ Audio conversion failed: ${error.message}. Using test tone.`, 'info');
+                    
+                    // Fallback to test tone if conversion fails
+                    return this.generateTestTone();
+                }
+            }
+            
+            stopStreaming() {
+                this.isStreaming = false;
+                this.streamingStarted = false;
+                
+                if (this.audioElement) {
+                    this.audioElement.pause();
+                    this.audioElement.srcObject = null;
+                }
+                
+                document.getElementById('streamBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+                
+                this.updateStatus('⏹️ Streaming stopped', 'info');
+            }
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            const client = new WebRTCStreamingTTS();
+            client.updateStatus('🚀 WebRTC Streaming TTS ready! Initialize to start.', 'success');
+        });
+    </script>
+</body>
+</html>
