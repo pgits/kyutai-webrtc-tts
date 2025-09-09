@@ -22,7 +22,7 @@ except ImportError:
     import requests
 
 class KyutaiTTSClient:
-    def __init__(self, space_url="https://pgits-kyutai-tts-service-v3.hf.space"):
+    def __init__(self, space_url="https://your-username-kyutai-tts-service.hf.space"):
         self.space_url = space_url
         self.client = None
         

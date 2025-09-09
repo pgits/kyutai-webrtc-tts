@@ -93,7 +93,8 @@ class WorkingTTSHandler(SimpleHTTPRequestHandler):
             print(f"🎵 Synthesizing: '{text}' with voice: {voice}")
             
             # Use Gradio client (same as working Python client)
-            client = Client("https://pgits-kyutai-tts-service-v3.hf.space")
+            # Replace with your own HuggingFace Space URL
+            client = Client("https://your-username-kyutai-tts-service.hf.space")
             result = client.predict(
                 text,
                 voice,
